@@ -1,0 +1,8 @@
+{
+    "conventionalCommits.scopes": [
+        "ci",
+        "ui",
+        "tests"
+    ],
+    "cmake.ignoreCMakeListsMissing": true
+}

@@ -1,0 +1,174 @@
+image: ghcr.io/cirruslabs/flutter
+
+stages:
+  - lints
+  - tests
+  - build
+  - deploy
+
+variables:
+  FLUTTER_VERSION: "stable"
+  # Memory optimization for CI
+  GRADLE_OPTS: "-Xmx2g -XX:MaxMetaspaceSize=512m -Dorg.gradle.jvmargs=-Xmx2g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=false"
+  JAVA_OPTS: "-Xmx2g"
+
+before_script:
+  - flutter --version
+  - flutter doctor
+
+lints:
+  stage: lints
+  script:
+    - flutter analyze
+  allow_failure: false
+
+unit_tests:
+  stage: tests
+  script:
+    - flutter test --coverage ./lib
+    # Check if coverage file exists and has valid data before processing
+    - |
+      if [ -f "coverage/lcov.info" ] && [ -s "coverage/lcov.info" ]; then
+        echo "Processing coverage data..."
+        lcov --ignore-errors unused -r coverage/lcov.info '*/test/*' '*_test.dart' -o coverage/lcov_cleaned.info || echo "lcov processing failed, continuing..."
+        if [ -f "coverage/lcov_cleaned.info" ] && [ -s "coverage/lcov_cleaned.info" ]; then
+          genhtml coverage/lcov_cleaned.info --output=coverage || echo "genhtml failed, continuing..."
+        else
+          echo "No valid coverage data to generate HTML report"
+          mkdir -p coverage
+          echo "<html><body><h1>No coverage data available</h1></body></html>" > coverage/index.html
+        fi
+      else
+        echo "No coverage data found or file is empty"
+        mkdir -p coverage
+        echo "<html><body><h1>No coverage data available</h1></body></html>" > coverage/index.html
+        # Create empty coverage file for artifacts
+        touch coverage/lcov_cleaned.info
+      fi
+  artifacts:
+    paths:
+      - coverage/
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/lcov_cleaned.info
+    expire_in: 1 week
+    when: always
+  coverage: '/lines......: \d+\.\d+\%/'
+
+android_build:
+  stage: build
+  script:
+    - df -h # Initial disk space
+    - echo ">>> Cleaning up system and global caches..."
+    - apt-get clean -y || echo "apt-get clean failed or not available, continuing..."
+    - rm -rf /tmp/* /var/tmp/* || echo "Failed to clear /tmp or /var/tmp, continuing..."
+    - rm -rf ~/.gradle/caches/* ~/.gradle/daemon/* ~/.gradle/wrapper/dists/* || echo "Failed to clear Gradle caches, continuing..."
+    - rm -rf ~/.m2/repository/* || echo "Failed to clear Maven repository, continuing..."
+    - rm -rf ~/.cache/* || echo "Failed to clear generic user cache, continuing..."
+    - rm -rf ~/.pub-cache/* || echo "Failed to clear global pub cache, continuing..."
+    
+    - echo ">>> Cleaning up Android SDK components (especially NDK)..."
+    - rm -rf /opt/android-sdk-linux/ndk/* || echo "Failed to clear NDK versions, continuing..."
+    - rm -rf /opt/android-sdk-linux/ndk-bundle || echo "Failed to clear NDK bundle, continuing..."
+    - rm -rf /opt/android-sdk-linux/build-tools/*/aapt2 || echo "Failed to clear aapt2, continuing..."
+    - rm -rf /opt/android-sdk-linux/platforms/android-*/data || echo "Failed to clear platform data, continuing..."
+    
+    - echo ">>> More aggressive cleanup..."
+    - apt-get autoremove -y || echo "autoremove failed, continuing..."
+    - apt-get autoclean -y || echo "autoclean failed, continuing..."
+    - rm -rf /var/lib/apt/lists/* || echo "Failed to clear apt lists, continuing..."
+    - rm -rf /var/cache/apt/* || echo "Failed to clear apt cache, continuing..."
+    - rm -rf /root/.gradle || echo "Failed to clear root gradle, continuing..."
+    - find /tmp -type f -atime +7 -delete 2>/dev/null || echo "Failed to clear old tmp files, continuing..."
+    
+    - echo ">>> Additional space cleanup for Android build..."
+    - rm -rf /opt/android-sdk-linux/sources/* || echo "Failed to clear SDK sources, continuing..."
+    - rm -rf /opt/android-sdk-linux/docs/* || echo "Failed to clear SDK docs, continuing..."
+    - rm -rf /opt/android-sdk-linux/extras/* || echo "Failed to clear SDK extras, continuing..."
+    - rm -rf /opt/android-sdk-linux/system-images/* || echo "Failed to clear system images, continuing..."
+    - rm -rf /opt/android-sdk-linux/emulator/* || echo "Failed to clear emulator, continuing..."
+    
+    - echo ">>> Running project specific clean (using flutter clean and some manual rm)..."
+    # These explicit rm commands target common large directories; flutter clean also covers many.
+    - rm -rf build/
+    - rm -rf android/app/build/
+    - rm -rf android/.gradle/
+    - rm -rf .dart_tool/
+    - rm -rf .pub-cache/ # Project local pub cache
+    - flutter clean # Comprehensive project clean
+
+    - echo ">>> Disk space after cleaning:"
+    - df -h
+    - echo ">>> Current directory content sizes after cleaning:"
+    - du -sh ./* || echo "du ./* failed, continuing..."
+    
+    - echo ">>> Getting dependencies..."
+    - flutter pub get
+    
+    - echo ">>> Building APK with reduced memory usage..."
+    # Build only arm64-v8a to reduce memory usage and build time
+    - flutter build apk --release --build-number ${CI_PIPELINE_ID} --no-tree-shake-icons --target-platform android-arm64
+    - mkdir -p build/artifacts  
+    - cp build/app/outputs/flutter-apk/app-release.apk build/artifacts/
+    - echo ">>> Final disk space check:"
+    - df -h
+  artifacts:
+    paths:
+      - build/artifacts/
+    expire_in: 1 week
+  only:
+    - master
+    - develop
+    - merge_requests
+
+web_build:
+  stage: build
+  script:
+    - flutter build web --release --base-href /drping/webapp/
+  artifacts:
+    paths:
+      - build/web/
+    expire_in: 1 week
+  only:
+    - master
+    - develop
+    - merge_requests
+
+# Optional: iOS build (requires macOS runner)
+# ios_build:
+#   stage: build
+#   script:
+#     - flutter build ios --release --no-codesign
+#   artifacts:
+#     paths:
+#       - build/ios/
+#     expire_in: 1 week
+#   only:
+#     - master
+#     - develop
+#     - merge_requests
+
+pages:
+  stage: deploy
+  script:
+    - mkdir public
+    # Create webapp subdirectory for the Flutter web app
+    - mkdir -p public/webapp
+    - cp -r build/web/* public/webapp/
+    # Copy APK to root public directory for direct download (disabled for now)
+    - cp build/artifacts/*.apk public/ || true
+    # trigger backend redeployment
+    - curl https://api.render.com/deploy/$BACKEND_DEPLOY_PROJ?key=$BACKEND_DEPLOY_KEY
+    # Copy and customize the landing page
+    - cp index.html public/index.html
+    - sed -i "s/__PIPELINE_ID__/${CI_PIPELINE_ID}/g" public/index.html
+    - sed -i "s/__BUILD_DATE__/$(date)/g" public/index.html
+  artifacts:
+    paths:
+      - public
+  dependencies:
+    - web_build
+    - android_build
+  only:
+    - master

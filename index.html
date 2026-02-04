@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>ReRoute 🌱</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #2D5A41 0%, #40916C 50%, #52B788 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #2D5A41;
+            margin-bottom: 5px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 25px;
+            font-size: 1.1em;
+        }
+        
+        .option-card {
+            margin: 15px 0;
+            padding: 20px;
+            border: 2px solid #f0f0f0;
+            border-radius: 15px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .option-card:hover {
+            border-color: #40916C;
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(64, 145, 108, 0.15);
+        }
+        
+        .option-btn {
+            background: linear-gradient(135deg, #40916C 0%, #52B788 100%);
+            color: white;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 28px;
+            font-weight: bold;
+            font-size: 1.1em;
+            display: inline-block;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .option-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(64, 145, 108, 0.3);
+        }
+        
+        .apk-btn {
+            background: linear-gradient(135deg, #40916C 0%, #74C69D 100%);
+        }
+        
+        .apk-btn:hover {
+            box-shadow: 0 10px 20px rgba(64, 145, 108, 0.3);
+        }
+        
+        .icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+        
+        .web-icon {
+            color: #40916C;
+        }
+        
+        .android-icon {
+            color: #40916C;
+        }
+        
+        .pipeline-info {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>ReRoute</h1>
+        <p class="subtitle">Your personal companion for well-being and adventure</p>
+
+        <div class="option-card">
+            <div class="icon web-icon">🌐</div>
+            <h3>Web App</h3>
+            <p>Run directly in your browser</p>
+            <a href="webapp/" class="option-btn" target="_blank">Open Web App</a>
+        </div>
+
+        <div class="option-card">
+            <div class="icon android-icon">📱</div>
+            <h3>Android App</h3>
+            <p>Download and install on your Android device</p>
+            <a href="app-release.apk" class="option-btn apk-btn" download>Download APK</a>
+        </div>
+
+
+        <div class="pipeline-info">
+            <p>Build #__PIPELINE_ID__ • Built on __BUILD_DATE__</p>
+            <p> <a href="https://pp1523.pages.doc.ic.ac.uk/drping" style="color: #40916C;">pp1523.pages.doc.ic.ac.uk/drping</a></p>
+        </div>
+    </div>
+</body>
+
+</html>
